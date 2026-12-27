@@ -2,6 +2,7 @@
 
 #include <sstream>
 #include <vector>
+#include <array>
 #include <thread>
 #include <format>
 
@@ -53,6 +54,9 @@ bool Log::verbosityFilter(Level level)
 	case VerbosityLevel::verbose:
 		return true;
 
+	case VerbosityLevel::info:
+		return level >= Level::info;
+
 	case VerbosityLevel::warning:
 		return level >= Level::warning;
 
@@ -86,6 +90,7 @@ void Log::write(const std::string& data, Level type)
 
 	switch (type)
 	{
+	case Log::Level::verbose:
 	case Log::Level::info:
 	case Log::Level::warning:
 		if (outputStream)
@@ -439,16 +444,16 @@ Log& Log::getInstance()
 
 std::string Log::getLogLibraryVersion()
 {
-	std::string version = "1.11.0";
+	std::string version = "1.12.0";
 
 	return version;
 }
 
 uint64_t Log::createFlags(const std::vector<std::string>& values)
 {
-#define ADD_FLAG(flagName) { #flagName, AdditionalInformation::flagName }
+#define ADD_FLAG(flagName) std::make_pair(#flagName, AdditionalInformation::flagName)
 
-	const std::unordered_map<std::string, uint64_t> flagNameToFlag =
+	constexpr std::array<std::pair<std::string_view, uint64_t>, 5> flagNameToFlag =
 	{
 		ADD_FLAG(utcDate),
 		ADD_FLAG(localDate),
@@ -458,9 +463,16 @@ uint64_t Log::createFlags(const std::vector<std::string>& values)
 	};
 	uint64_t flags = 0;
 
-	for (const std::string& value : values)
+	for (std::string_view value : values)
 	{
-		flags |= flagNameToFlag.at(value);
+		if (auto it = std::ranges::find(flagNameToFlag, value, &std::pair<std::string_view, uint64_t>::first); it != flagNameToFlag.end())
+		{
+			flags |= it->second;
+		}
+		else
+		{
+			throw std::runtime_error(std::format("Wrong flag value: {}", value));
+		}
 	}
 
 	return flags;

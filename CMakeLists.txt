@@ -1,8 +1,8 @@
-cmake_minimum_required(VERSION 3.27.0)
+cmake_minimum_required(VERSION 4.0.0)
 
 set(CMAKE_CXX_STANDARD 20)
 
-project(Log VERSION	1.11.0)
+project(Log VERSION	1.12.0)
 
 if (UNIX)
 	add_definitions(-D__LINUX__)

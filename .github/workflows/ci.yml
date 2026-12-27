@@ -18,9 +18,9 @@ jobs:
         configuration: [Debug, Release]
 
     steps:
-    - uses: actions/checkout@v6
+    - uses: actions/checkout@v7
   
-    - name: Enable NMake
+    - name: Enable CL
       uses: ilammy/msvc-dev-cmd@v1.13.0
 
     - name: Build
@@ -32,22 +32,25 @@ jobs:
           cmake --install .
 
     - name: Upload artifacts
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@v7
       with:
         path: build/install-dir
         name: ${{ matrix.configuration }}_Windows
 
 
-  linux-build:
-    runs-on: ubuntu-latest
-    container:
-      image: lazypanda07/ubuntu_cxx20:24.04
+  windows-aarch64-build:
+    runs-on: windows-11-arm
     strategy:
       matrix:
         configuration: [Debug, Release]
 
     steps:
-    - uses: actions/checkout@v6
+    - uses: actions/checkout@v7
+  
+    - name: Enable CL
+      uses: ilammy/msvc-dev-cmd@v1.13.0
+      with:
+        arch: arm64
 
     - name: Build
       run: |
@@ -58,22 +61,46 @@ jobs:
           cmake --install .
 
     - name: Upload artifacts
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@v7
+      with:
+        path: build/install-dir
+        name: ${{ matrix.configuration }}_WindowsARM
+
+
+  linux-build:
+    runs-on: ubuntu-latest
+    container:
+      image: ghcr.io/lazypanda07/ubuntu-cxx23:26.04
+    strategy:
+      matrix:
+        configuration: [Debug, Release]
+
+    steps:
+    - uses: actions/checkout@v7
+
+    - name: Build
+      run: |
+          mkdir build
+          cd build
+          cmake -DCMAKE_BUILD_TYPE=${{ matrix.configuration }} -DCMAKE_INSTALL_PREFIX=install-dir -G "Ninja" ..
+          cmake --build . -j
+          cmake --install .
+
+    - name: Upload artifacts
+      uses: actions/upload-artifact@v7
       with:
         path: build/install-dir
         name: ${{ matrix.configuration }}_Linux
 
 
   linux-aarch64-build:
-    runs-on: ubuntu-latest
-    container:
-      image: lazypanda07/ubuntu_cxx20:aarch64
+    runs-on: ubuntu-26.04-arm
     strategy:
       matrix:
         configuration: [Debug, Release]
 
     steps:
-    - uses: actions/checkout@v6
+    - uses: actions/checkout@v7
 
     - name: Build
       run: |
@@ -84,7 +111,7 @@ jobs:
           cmake --install .
 
     - name: Upload artifacts
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@v7
       with:
         path: build/install-dir
         name: ${{ matrix.configuration }}_LinuxARM
@@ -98,7 +125,7 @@ jobs:
         configuration: [Debug, Release]
 
     steps:
-    - uses: actions/checkout@v6
+    - uses: actions/checkout@v7
 
     - name: Download artifacts
       uses: actions/download-artifact@v8
@@ -106,7 +133,7 @@ jobs:
         path: Log
         name: ${{ matrix.configuration }}_Windows
 
-    - name: Enable NMake
+    - name: Enable CL
       uses: ilammy/msvc-dev-cmd@v1.13.0
 
     - name: Build tests
@@ -119,23 +146,56 @@ jobs:
           cmake --install .
     
     - name: Tests
+      working-directory: Tests/build/bin
+      run: .\Tests.exe
+
+
+  windows-aarch64-tests:
+    runs-on: windows-11-arm
+    needs: windows-aarch64-build
+    strategy:
+      matrix:
+        configuration: [Debug, Release]
+
+    steps:
+    - uses: actions/checkout@v7
+
+    - name: Download artifacts
+      uses: actions/download-artifact@v8
+      with:
+        path: Log
+        name: ${{ matrix.configuration }}_WindowsARM
+
+    - name: Enable CL
+      uses: ilammy/msvc-dev-cmd@v1.13.0
+      with:
+        arch: arm64
+
+    - name: Build tests
       working-directory: Tests
       run: |
-          cd build/bin
-          .\Tests.exe
+          mkdir build
+          cd build
+          cmake -DCMAKE_BUILD_TYPE=${{ matrix.configuration }} -G "Ninja" ..
+          cmake --build . -j
+          cmake --install .
+    
+    - name: Tests
+      working-directory: Tests/build/bin
+      run: .\Tests.exe
 
 
   linux-tests:
     runs-on: ubuntu-latest
     container:
-      image: lazypanda07/ubuntu_cxx20:24.04
+      image: ghcr.io/lazypanda07/ubuntu-cxx23:26.04
     needs: linux-build
     strategy:
       matrix:
         configuration: [Debug, Release]
 
     steps:
-    - uses: actions/checkout@v6
+    - uses: actions/checkout@v7
   
     - name: Download artifacts
       uses: actions/download-artifact@v8
@@ -153,22 +213,19 @@ jobs:
           cmake --install .
     
     - name: Tests
-      working-directory: Tests
-      run: |
-          cd build/bin
-          LD_LIBRARY_PATH=$(pwd):${LD_LIBRARY_PATH} ./Tests
+      working-directory: Tests/build/bin
+      run: LD_LIBRARY_PATH=$(pwd):${LD_LIBRARY_PATH} ./Tests
+
 
   linux-aarch64-tests:
-    runs-on: ubuntu-latest
-    container:
-      image: lazypanda07/ubuntu_cxx20:aarch64
-    needs: linux-build
+    runs-on: ubuntu-26.04-arm
+    needs: linux-aarch64-build
     strategy:
       matrix:
         configuration: [Debug, Release]
 
     steps:
-    - uses: actions/checkout@v6
+    - uses: actions/checkout@v7
   
     - name: Download artifacts
       uses: actions/download-artifact@v8
@@ -186,23 +243,21 @@ jobs:
           cmake --install .
     
     - name: Tests
-      working-directory: Tests
-      run: |
-          cd build/bin
-          LD_LIBRARY_PATH=$(pwd):${LD_LIBRARY_PATH} qemu-aarch64 ./Tests
+      working-directory: Tests/build/bin
+      run: LD_LIBRARY_PATH=$(pwd):${LD_LIBRARY_PATH} ./Tests
 
 
   memory-leak-tests:
     runs-on: ubuntu-latest
     container:
-      image: lazypanda07/ubuntu_cxx20:24.04
+      image: ghcr.io/lazypanda07/ubuntu-cxx23:26.04
     needs: linux-build
     strategy:
       matrix:
         configuration: [Debug, Release]
 
     steps:
-    - uses: actions/checkout@v6
+    - uses: actions/checkout@v7
   
     - name: Download artifacts
       uses: actions/download-artifact@v8
@@ -232,7 +287,7 @@ jobs:
     needs: [windows-tests, linux-tests, linux-aarch64-tests, memory-leak-tests]
 
     steps:
-    - uses: actions/checkout@v6
+    - uses: actions/checkout@v7
   
     - uses: LazyPanda07/extract-current-branch@master
     
@@ -245,11 +300,18 @@ jobs:
       uses: actions/download-artifact@v8
       
     - name: Setup Windows build list
-      run: echo "WINDOWS_BUILD_LIST="$(ls | grep Windows)"" >> ${GITHUB_ENV}
-      
+      run: echo "WINDOWS_BUILD_LIST="$(ls | grep Windows | grep -v ARM)"" >> ${GITHUB_ENV}
+    
+    - name: Setup Windows ARM build list
+      run: echo "WINDOWS_ARM_BUILD_LIST="$(ls | grep WindowsARM)"" >> ${GITHUB_ENV}
+
     - name: Create Windows zip
       if: ${{ env.CURRENT_BRANCH == 'main' }}
       run: zip -r windows.zip ${{ env.WINDOWS_BUILD_LIST }}
+
+    - name: Create Windows ARM zip
+      if: ${{ env.CURRENT_BRANCH == 'main' }}
+      run: zip -r windows_aarch64.zip ${{ env.WINDOWS_ARM_BUILD_LIST }}
 
     - name: Create Linux zip
       if: ${{ env.CURRENT_BRANCH == 'main' }}

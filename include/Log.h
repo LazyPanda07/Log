@@ -22,19 +22,23 @@
 #include "LogUtils.h"
 
 #ifdef NDEBUG
+#define LOG_DEBUG_VERBOSE(format, category, ...)
 #define LOG_DEBUG_INFO(format, category, ...)
 #define LOG_DEBUG_WARNING(format, category, ...)
 #define LOG_DEBUG_ERROR(format, category, ...)
 #define LOG_DEBUG_FATAL_ERROR(format, category, errorCode, ...)
+#define LOG_IF_VALID_VERBOSE(format, category, ...)
 #define LOG_IF_VALID_INFO(format, category, ...)
 #define LOG_IF_VALID_WARNING(format, category, ...)
 #define LOG_IF_VALID_ERROR(format, category, ...)
 #define LOG_IF_VALID_FATAL_ERROR(format, category, ...)
 #else
+#define LOG_DEBUG_VERBOSE(format, category, ...) Log::verbose(format, category, __VA_ARGS__)
 #define LOG_DEBUG_INFO(format, category, ...) Log::info(format, category, __VA_ARGS__)
 #define LOG_DEBUG_WARNING(format, category, ...) Log::warning(format, category, __VA_ARGS__)
 #define LOG_DEBUG_ERROR(format, category, ...) Log::error(format, category, __VA_ARGS__)
 #define LOG_DEBUG_FATAL_ERROR(format, category, errorCode, ...) Log::fatalError(format, category, exitCode, __VA_ARGS__)
+#define LOG_IF_VALID_VERBOSE(format, category, ...) if (Log::isValid()) { Log::verbose(format, category, __VA_ARGS__); }
 #define LOG_IF_VALID_INFO(format, category, ...) if (Log::isValid()) { Log::info(format, category, __VA_ARGS__); }
 #define LOG_IF_VALID_WARNING(format, category, ...) if (Log::isValid()) { Log::warning(format, category, __VA_ARGS__); }
 #define LOG_IF_VALID_ERROR(format, category, ...) if (Log::isValid()) { Log::error(format, category, __VA_ARGS__); }
@@ -46,6 +50,7 @@ class LOG_API Log
 private:
 	enum class Level
 	{
+		verbose,
 		info,
 		warning,
 		error,
@@ -61,6 +66,7 @@ public:
 	enum class VerbosityLevel
 	{
 		verbose,
+		info,
 		warning,
 		error
 	};
@@ -185,7 +191,7 @@ public:
 	Log& operator +=(const std::string& message);
 
 	/**
-	 * @brief Get logger instance
+	 * @brief Get logger instance. Non thread-safe
 	 * @return
 	 */
 	static Log& getInstance();
@@ -284,6 +290,38 @@ public:
 	 * @return
 	 */
 	static int64_t getExecutableProcessId();
+
+	/**
+	 * @brief Log verbose information
+	 * @tparam ...Args
+	 * @param format Information with {} brackets for insertions
+	 * @param category Log category
+	 * @param ...args Insertions
+	 */
+	template<typename... Args>
+	static void verbose(std::string_view format, std::string_view category, Args&&... args);
+
+	/**
+	 * @brief Log verbose information
+	 * @tparam ...Args
+	 * @param format Information with {} brackets for insertions
+	 * @param category Log category
+	 * @param ...args Insertions
+	 */
+	template<log_utils::FixedString Format, log_utils::FixedString Category, typename... Args>
+	static void verbose(Args&&... args) requires log_utils::LogFormat<Format, Args...>;
+
+#ifdef _WIN32
+	/**
+	 * @brief Log verbose information
+	 * @tparam ...Args
+	 * @param format Information with {} brackets for insertions
+	 * @param category Log category
+	 * @param ...args Insertions
+	 */
+	template<const auto& Format, const auto& Category, typename... Args>
+	static void verbose(Args&&... args) requires log_utils::LogFormat<Format, Args...>;
+#endif
 
 	/**
 	 * @brief Log some information
@@ -434,6 +472,11 @@ void Log::log(Level type, std::string_view format, std::string_view category, Ar
 
 	switch (type)
 	{
+	case Level::verbose:
+		additionalInformation += "VERBOSE";
+
+		break;
+
 	case Level::info:
 		additionalInformation += "INFO";
 
@@ -464,6 +507,26 @@ void Log::log(Level type, std::string_view format, std::string_view category, Ar
 
 	this->write(result, type);
 }
+
+template<typename... Args>
+void Log::verbose(std::string_view format, std::string_view category, Args&&... args)
+{
+	Log::getInstance().log(Level::verbose, format, category, std::forward<Args>(args)...);
+}
+
+template<log_utils::FixedString Format, log_utils::FixedString Category, typename... Args>
+void Log::verbose(Args&&... args) requires log_utils::LogFormat<Format, Args...>
+{
+	Log::getInstance().log(Level::verbose, static_cast<std::string_view>(Format), static_cast<std::string_view>(Category), std::forward<Args>(args)...);
+}
+
+#ifdef _WIN32
+template<const auto& Format, const auto& Category, typename... Args>
+void Log::verbose(Args&&... args) requires log_utils::LogFormat<Format, Args...>
+{
+	Log::getInstance().log(Level::verbose, static_cast<std::string_view>(Format), static_cast<std::string_view>(Category), std::forward<Args>(args)...);
+}
+#endif
 
 template<typename... Args>
 void Log::info(std::string_view format, std::string_view category, Args&&... args)

@@ -1,0 +1,11 @@
+<Solution>
+  <Configurations>
+    <BuildType Name="Debug" />
+    <BuildType Name="ProductionRelease" />
+    <BuildType Name="Release" />
+    <Platform Name="x64" />
+  </Configurations>
+  <Project Path="Log.vcxproj" Id="89755e92-d5a7-4fa6-b227-7ddc3bba9aa1">
+    <BuildType Solution="Release|*" Project="Debug" />
+  </Project>
+</Solution>
